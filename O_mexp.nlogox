@@ -3,7 +3,7 @@
   <code>breed [citizens citizen]
 breed [police officer]
 
-globals [agent-vision effective-legitimacy arrests-this-tick]
+globals [agent-vision effective-legitimacy arrests-this-tick outburst-at-tick-50?]
 
 citizens-own [hardship grievance risk-aversion perceived-arrest-risk active? release-tick]
 patches-own [movement-neighborhood]
@@ -13,6 +13,7 @@ to setup
   clear-all
   set agent-vision vision_in_patches
   set effective-legitimacy legitimacy
+  set outburst-at-tick-50? false
   ask patches [ set movement-neighborhood patches in-radius agent-vision ]
 
   let citizen-count round (0.7 * count patches)
@@ -46,6 +47,11 @@ to go
     ]
   ]
   set effective-legitimacy max (list 0 (legitimacy - legitimacy-feedback * jailed-share))
+  if ticks &lt; 50 [
+    let active-citizens count citizens with [active?]
+    if active-citizens &gt; 50 [ set outburst-at-tick-50? true ]
+    if active-citizens &lt; 50 [ set outburst-at-tick-50? false ]
+  ]
   tick
 end
 
@@ -148,16 +154,16 @@ end</code>
         <update>plotxy ticks count citizens with [hidden?]</update>
       </pen>
     </plot>
-    <input x="13" y="483" height="60" width="192" variable="experiment-seed" type="number" multiline="false">1</input>
+    <input x="13" y="483" height="60" width="192" variable="experiment-seed" type="number" multiline="false">4</input>
     <input x="13" y="549" height="60" width="192" variable="police-density" type="number" multiline="false">4</input>
     <input x="13" y="615" height="60" width="192" variable="legitimacy-feedback" type="number" multiline="false">0</input>
     <monitor x="382" y="430" height="61" width="170" precision="3" fontSize="11" display="Effective legitimacy">effective-legitimacy</monitor>
   </widgets>
   <info>## O_mexp · Police density, jail terms, and legitimacy
 
-The **policy-sweep** BehaviorSpace experiment compares vision 1–10, police density 1–5% of patches, maximum jail terms 15, 30, and 60 ticks, and legitimacy feedback λ from 0 to 1 in 0.2 increments. Each setting uses seeds 1, 2, and 3 and records 180 ticks plus Setup. Citizens occupy 70% of patches at Setup. The activation threshold is 0.10 and risk sensitivity is 2.3. The local police-to-active ratio is rounded down in all runs.
+The **policy-sweep** BehaviorSpace experiment compares vision 1–10, police density 1–5% of patches, maximum jail terms 15, 30, and 60 ticks, and legitimacy feedback λ from 0 to 1 in 0.2 increments. Each setting uses seeds 4, 5, and 6. Runs end at tick 230. Ticks 1–50 are warm-up. The CSV preserves ticks 0–230. The notebook analyzes ticks 51–230. Citizens occupy 70% of patches at Setup. The activation threshold is 0.10 and risk sensitivity is 2.3. The local police-to-active ratio is rounded down in all runs.
 
-The **legitimacy** input is the baseline L₀, set to 0.82 in the experiment. At the end of each tick, effective legitimacy becomes max(0, L₀ − λ × jailed share). Citizens use that value on the next tick. A value of λ = 0 keeps legitimacy fixed. The CSV reports end-of-tick legitimacy, arrests in that tick, and the three citizen counts.
+The **legitimacy** input is the baseline L₀, set to 0.82 in the experiment. At the end of each tick, effective legitimacy becomes max(0, L₀ − λ × jailed share). Citizens use that value on the next tick. A value of λ = 0 keeps legitimacy fixed. The CSV reports end-of-tick legitimacy, arrests in that tick, and the three citizen counts. The outburst-at-tick-50? flag records whether an episode had started and had yet to end at the warm-up boundary.
 
 Choose **policy-sweep** in BehaviorSpace and select Table output. The companion notebook detects episodes above 50 active citizens and distinguishes sustained activity from recurring outbursts.</info>
   <turtleShapes>
@@ -202,9 +208,9 @@ Choose **policy-sweep** in BehaviorSpace and select Table output. The companion 
   </linkShapes>
   <previewCommands>setup repeat 75 [ go ]</previewCommands>
   <experiments>
-    <experiment name="policy-sweep" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="180">
+    <experiment name="policy-sweep" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="230">
       <setup>random-seed experiment-seed
-    setup</setup>
+      setup</setup>
       <go>go</go>
       <metrics>
         <metric>ticks</metric>
@@ -214,13 +220,14 @@ Choose **policy-sweep** in BehaviorSpace and select Table output. The companion 
         <metric>arrests-this-tick</metric>
         <metric>jailed-share</metric>
         <metric>effective-legitimacy</metric>
+        <metric>outburst-at-tick-50?</metric>
       </metrics>
       <constants>
         <steppedValueSet variable="vision_in_patches" first="1" step="1" last="10" />
         <enumeratedValueSet variable="experiment-seed">
-          <value value="1" />
-          <value value="2" />
-          <value value="3" />
+          <value value="4" />
+          <value value="5" />
+          <value value="6" />
         </enumeratedValueSet>
         <enumeratedValueSet variable="legitimacy">
           <value value="0.82" />
