@@ -3,7 +3,7 @@
   <code>breed [citizens citizen]
 breed [police officer]
 
-globals [agent-vision effective-legitimacy arrests-this-tick outburst-at-tick-50?]
+globals [agent-vision]
 
 citizens-own [hardship grievance risk-aversion perceived-arrest-risk active? release-tick]
 patches-own [movement-neighborhood]
@@ -12,8 +12,6 @@ to setup
   check-inputs
   clear-all
   set agent-vision vision_in_patches
-  set effective-legitimacy legitimacy
-  set outburst-at-tick-50? false
   ask patches [ set movement-neighborhood patches in-radius agent-vision ]
 
   let citizen-count round (0.7 * count patches)
@@ -21,7 +19,7 @@ to setup
     sprout-citizens 1 [
       set hardship random-float 1
       set risk-aversion random-float 1
-      set grievance hardship * (1 - effective-legitimacy)
+      set grievance hardship * (1 - legitimacy)
       set active? false
       set color blue
     ]
@@ -36,7 +34,6 @@ end
 
 to go
   if not any? turtles [ stop ]
-  set arrests-this-tick 0
   ask citizens with [hidden? and release-tick &lt;= ticks] [ release-citizen ]
   ask turtles with [not hidden?] [
     if not hidden? [
@@ -46,17 +43,11 @@ to go
         [ arrest-active-citizen ]
     ]
   ]
-  set effective-legitimacy max (list 0 (legitimacy - legitimacy-feedback * jailed-share))
-  if ticks &lt; 50 [
-    let active-citizens count citizens with [active?]
-    if active-citizens &gt; 50 [ set outburst-at-tick-50? true ]
-    if active-citizens &lt; 50 [ set outburst-at-tick-50? false ]
-  ]
   tick
 end
 
 to update-citizen-state  ; citizen procedure
-  set grievance hardship * (1 - effective-legitimacy)
+  set grievance hardship * (1 - legitimacy)
   let officers-seen count police in-radius agent-vision
   let active-nearby 1 + count ((other citizens in-radius agent-vision) with [active?])
   set perceived-arrest-risk 1 - exp (- risk-sensitivity * floor (officers-seen / active-nearby))
@@ -95,7 +86,6 @@ end
 to arrest-active-citizen  ; officer procedure
   let suspect one-of (citizens in-radius agent-vision) with [active? and not hidden?]
   if suspect != nobody [
-    set arrests-this-tick arrests-this-tick + 1
     ask suspect [
       set active? false
       set color blue
@@ -112,17 +102,9 @@ to release-citizen  ; citizen procedure
   show-turtle
 end
 
-to-report jailed-share
-  if not any? citizens [ report 0 ]
-  report count citizens with [hidden?] / count citizens
-end
-
 to check-inputs
   if police-density &lt; 1 or police-density &gt; 5 [
     error "Enter a police density from 1 to 5 percent."
-  ]
-  if legitimacy-feedback &lt; 0 or legitimacy-feedback &gt; 1 [
-    error "Enter legitimacy feedback from 0 to 1."
   ]
   if maximum-jail-term &lt; 1 or maximum-jail-term != floor maximum-jail-term [
     error "Enter a positive whole number for maximum-jail-term."
@@ -156,16 +138,27 @@ end</code>
     </plot>
     <input x="13" y="483" height="60" width="192" variable="experiment-seed" type="number" multiline="false">4</input>
     <input x="13" y="549" height="60" width="192" variable="police-density" type="number" multiline="false">4</input>
-    <input x="13" y="615" height="60" width="192" variable="legitimacy-feedback" type="number" multiline="false">0</input>
-    <monitor x="382" y="430" height="61" width="170" precision="3" fontSize="11" display="Effective legitimacy">effective-legitimacy</monitor>
   </widgets>
-  <info>## O_mexp · Police density, jail terms, and legitimacy
+  <info>## Epstein (2002) · Model I
 
-The **policy-sweep** BehaviorSpace experiment compares vision 1–10, police density 1–5% of patches, maximum jail terms 15, 30, and 60 ticks, and legitimacy feedback λ from 0 to 1 in 0.2 increments. Each setting uses seeds 4, 5, and 6. Runs end at tick 230. Ticks 1–50 are warm-up. The CSV preserves ticks 0–230. The notebook analyzes ticks 51–230. Citizens occupy 70% of patches at Setup. The activation threshold is 0.10 and risk sensitivity is 2.3. The local police-to-active ratio is rounded down in all runs.
+This model uses the course implementation of rebellion, arrest, and release to study Epstein's Model I. Citizens have fixed hardship and risk aversion. Their grievance is hardship × (1 − legitimacy). Each citizen goes active when grievance minus net arrest risk exceeds the activation threshold. The local police-to-active ratio is rounded down before it enters the risk calculation.
 
-The **legitimacy** input is the baseline L₀, set to 0.82 in the experiment. At the end of each tick, effective legitimacy becomes max(0, L₀ − λ × jailed share). Citizens use that value on the next tick. A value of λ = 0 keeps legitimacy fixed. The CSV reports end-of-tick legitimacy, arrests in that tick, and the three citizen counts. The outburst-at-tick-50? flag records whether an episode had started and had yet to end at the warm-up boundary.
+## Run the experiment
 
-Choose **policy-sweep** in BehaviorSpace and select Table output. The companion notebook detects episodes above 50 active citizens and distinguishes sustained activity from recurring outbursts.</info>
+In BehaviorSpace, select **epstein-model-I** and choose **Table output**. The experiment uses the Run 2 inputs in Table 2 of the paper: vision 7 for both populations, initial police density 4%, initial citizen density 70%, legitimacy 0.82, maximum jail term 30 ticks, activation threshold 0.10, and risk sensitivity 2.3. The 40 × 40 grid wraps in both directions. Seed 4 is a reproducible choice for this course run. Legitimacy stays fixed and the experiment records every tick from Setup through tick 100,000.
+
+The course implementation keeps a fixed citizen population, counts the deciding citizen once in the local active count, and lets an officer arrest from their current site. Jail and release follow the course model's placement rules. Compare the patterns and statistics with the paper with these implementation choices in mind.
+
+## Read the output alongside the paper
+
+- **Activity over time (Figures 3–4).** Plot the active count against tick. Look for quiet intervals interrupted by bursts.
+- **Waiting times (Figures 5–6).** An episode starts above 50 active citizens and ends below 50. A count of exactly 50 leaves its status unchanged. Measure the time from an episode's end to the next episode's start. Figure 6 examines the distribution after excluding waits shorter than 30 ticks.
+- **Outburst size (Figure 7).** For completed episodes, compute the largest, average, and summed active counts from the start up to the tick before the end. Figure 7 uses the sum.
+- **Tension (Figure 8).** Divide the free quiet count by the total citizen count to get the quiet fraction. Multiply mean grievance by that fraction and divide by mean risk aversion. Plot the index alongside activity. In this fixed-legitimacy run, the quiet fraction drives changes in the index. Epstein used a separate run designed to exhibit high volatility for Figure 8.
+
+Figures 9–11 use separate runs with changes imposed during the simulation, including changes to legitimacy or police presence. This experiment uses fixed inputs for the long-run comparison.
+
+[Epstein (2002), Modeling civil violence](https://doi.org/10.1073/pnas.092080199)</info>
   <turtleShapes>
     <shape name="default" rotatable="true" editableColorIndex="0">
       <polygon color="-1920102913" filled="true" marked="true">
@@ -208,7 +201,7 @@ Choose **policy-sweep** in BehaviorSpace and select Table output. The companion 
   </linkShapes>
   <previewCommands>setup repeat 75 [ go ]</previewCommands>
   <experiments>
-    <experiment name="policy-sweep" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="230">
+    <experiment name="epstein-model-I" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="100000">
       <setup>random-seed experiment-seed
       setup</setup>
       <go>go</go>
@@ -217,17 +210,15 @@ Choose **policy-sweep** in BehaviorSpace and select Table output. The companion 
         <metric>count citizens with [active?]</metric>
         <metric>count citizens with [not active? and not hidden?]</metric>
         <metric>count citizens with [hidden?]</metric>
-        <metric>arrests-this-tick</metric>
-        <metric>jailed-share</metric>
-        <metric>effective-legitimacy</metric>
-        <metric>outburst-at-tick-50?</metric>
+        <metric>mean [grievance] of citizens</metric>
+        <metric>mean [risk-aversion] of citizens</metric>
       </metrics>
       <constants>
-        <steppedValueSet variable="vision_in_patches" first="1" step="1" last="10" />
+        <enumeratedValueSet variable="vision_in_patches">
+          <value value="7" />
+        </enumeratedValueSet>
         <enumeratedValueSet variable="experiment-seed">
           <value value="4" />
-          <value value="5" />
-          <value value="6" />
         </enumeratedValueSet>
         <enumeratedValueSet variable="legitimacy">
           <value value="0.82" />
@@ -239,24 +230,10 @@ Choose **policy-sweep** in BehaviorSpace and select Table output. The companion 
           <value value="2.3" />
         </enumeratedValueSet>
         <enumeratedValueSet variable="police-density">
-          <value value="1" />
-          <value value="2" />
-          <value value="3" />
           <value value="4" />
-          <value value="5" />
         </enumeratedValueSet>
         <enumeratedValueSet variable="maximum-jail-term">
-          <value value="15" />
           <value value="30" />
-          <value value="60" />
-        </enumeratedValueSet>
-        <enumeratedValueSet variable="legitimacy-feedback">
-          <value value="0" />
-          <value value="0.2" />
-          <value value="0.4" />
-          <value value="0.6" />
-          <value value="0.8" />
-          <value value="1" />
         </enumeratedValueSet>
       </constants>
     </experiment>

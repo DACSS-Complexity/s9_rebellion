@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<model version="NetLogo 7.0.3" snapToGrid="false">
+  <code><![CDATA[breed [citizens citizen]
+breed [police officer]
+
+globals [agent-vision]
+
+citizens-own [hardship grievance risk-aversion perceived-arrest-risk active? release-tick]
+turtles-own [moved-this-tick?]
+
+to setup
+  check-jail-term
+  clear-all
+  set agent-vision vision_in_patches
+
+  let citizen-count round (0.7 * count patches)
+  ask n-of citizen-count patches [
+    sprout-citizens 1 [
+      set hardship random-float 1
+      set risk-aversion random-float 1
+      set grievance hardship * (1 - legitimacy)
+      set active? false
+      set color blue
+    ]
+  ]
+  let police-count round (0.04 * count patches)
+  ask n-of police-count patches with [not any? turtles-here] [
+    sprout-police 1 
+  ]
+  update-all-agents
+  update-police-colors
+  reset-ticks
+end
+
+to go
+  if not any? turtles [ stop ]
+  check-jail-term
+  ask citizens with [hidden? and release-tick <= ticks] [ release-citizen ]
+  ask turtles with [not hidden?] [
+    if not hidden? [
+      move-randomly
+      ifelse breed = citizens
+        [ update-citizen-state ]
+        [ arrest-active-citizen ]
+    ]
+  ]
+  tick
+end
+
+to update-citizen-state  ; citizen procedure
+  set grievance hardship * (1 - legitimacy)
+  let officers-seen count police in-radius agent-vision
+  let active-nearby 1 + count ((other citizens in-radius agent-vision) with [active?])
+  set perceived-arrest-risk 1 - exp (- risk-sensitivity * floor (officers-seen / active-nearby))
+  set active? (grievance - risk-aversion * perceived-arrest-risk) > activation-threshold
+  set color ifelse-value active? [red] [blue]
+end
+
+to move-randomly
+  let destinations (patches in-radius agent-vision) with [not any? turtles-here with [not hidden?]]
+  set moved-this-tick? any? destinations
+  if moved-this-tick? [ move-to one-of destinations ]
+end
+
+
+
+to update-all-agents
+  ask turtles [
+    set moved-this-tick? false
+  ]
+  
+end
+
+to update-police-colors
+  ask police [set color yellow]
+  
+end
+
+
+to-report percent-active
+  if not any? citizens [ report 0 ]
+  report 100 * count citizens with [active?] / count citizens
+end
+
+to arrest-active-citizen  ; officer procedure
+  let suspect one-of (citizens in-radius agent-vision) with [active? and not hidden?]
+  if suspect != nobody [
+    ask suspect [
+      set active? false
+      set color blue
+      set release-tick ticks + 1 + random maximum-jail-term
+      hide-turtle
+    ]
+  ]
+end
+
+to release-citizen  ; citizen procedure
+  if any? other turtles-here with [not hidden?] [
+    move-to one-of patches with [not any? turtles-here with [not hidden?]]
+  ]
+  show-turtle
+end
+
+to check-jail-term
+  if maximum-jail-term < 1 or maximum-jail-term != floor maximum-jail-term [
+    error "Enter a positive whole number for maximum-jail-term."
+  ]
+end]]></code>
+  <widgets>
+    <view x="220" wrappingAllowedX="true" y="10" frameRate="30.0" minPycor="0" height="404" showTickCounter="true" patchSize="10.0" fontSize="10" wrappingAllowedY="true" width="404" tickCounterLabel="ticks" maxPycor="39" updateMode="1" maxPxcor="39" minPxcor="0"></view>
+    <button x="15" y="20" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="95" display="Setup">setup</button>
+    <button x="15" y="72" height="40" disableUntilTicks="false" forever="true" kind="Observer" width="95" display="Go">go</button>
+    <input x="13" multiline="false" y="129" height="60" variable="vision_in_patches" type="number" width="192">2.0</input>
+    <input x="13" multiline="false" y="203" height="60" variable="legitimacy" type="number" width="192">0.82</input>
+    <input x="13" multiline="false" y="273" height="60" variable="activation-threshold" type="number" width="192">0.1</input>
+    <monitor x="220" precision="1" y="430" height="61" fontSize="11" width="150" display="% active">percent-active</monitor>
+    <input x="13" multiline="false" y="343" height="60" variable="risk-sensitivity" type="number" width="192">2.3</input>
+    <input x="13" multiline="false" y="413" height="60" variable="maximum-jail-term" type="number" width="192">30.0</input>
+    <plot x="220" autoPlotX="true" yMax="1120.0" autoPlotY="false" yAxis="Citizens" y="504" xMin="0.0" height="200" legend="true" xMax="25.0" yMin="0.0" width="404" xAxis="Tick" display="Citizen states">
+      <setup></setup>
+      <update></update>
+      <pen interval="1.0" mode="0" display="Quiet" color="-13345367" legend="true">
+        <setup></setup>
+        <update>plotxy ticks count citizens with [not active? and not hidden?]</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Active" color="-2674135" legend="true">
+        <setup></setup>
+        <update>plotxy ticks count citizens with [active?]</update>
+      </pen>
+      <pen interval="1.0" mode="0" display="Jailed" color="-7500403" legend="true">
+        <setup></setup>
+        <update>plotxy ticks count citizens with [hidden?]</update>
+      </pen>
+    </plot>
+    <input x="13" y="483" height="60" width="192" variable="experiment-seed" type="number" multiline="false">4</input>
+  </widgets>
+  <info><![CDATA[## O_mexperiments · Model I parameter sweep
+
+Run **model-I-sweep** in BehaviorSpace and select **Table output**. The experiment varies vision from 1 through 10 patch units, legitimacy across 0.70, 0.80, 0.82, 0.89, and 0.90, and maximum jail term across 15, 30, and 60 ticks. Each of the 150 settings is run with seeds 4, 5, and 6. The CSV records every tick from 0 through 230.
+
+Legitimacy stays fixed within each run. Police occupy 4% of patches and citizens occupy 70% at Setup. The activation threshold is 0.10 and risk sensitivity is 2.3. The 40 × 40 lattice wraps in both directions.
+
+Use the activity series to identify quiet periods and outbursts. Following Epstein, an episode starts above 50 active citizens and ends below 50. Compare waiting times and episode sizes across settings. For the tension index, divide the quiet count by the total number of citizens, multiply by mean grievance, and divide by mean risk aversion. The notebook keeps the full series and uses ticks 51–230 for comparisons after warm-up.
+
+Vision 7, legitimacy 0.82, and a 30-tick maximum jail term match key inputs for Run 2 in Table 2. Compare this course sweep with the paper's Model I analysis of outbursts and tension.
+
+[Epstein (2002), Modeling civil violence](https://doi.org/10.1073/pnas.092080199)]]></info>
+  <turtleShapes>
+    <shape name="default" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="5"></point>
+        <point x="40" y="250"></point>
+        <point x="150" y="205"></point>
+        <point x="260" y="250"></point>
+      </polygon>
+    </shape>
+    <shape name="circle" rotatable="false" editableColorIndex="0">
+      <circle x="0" y="0" marked="true" color="-1920102913" diameter="300" filled="true"></circle>
+    </shape>
+    <shape name="square" rotatable="false" editableColorIndex="0">
+      <rectangle endX="270" startY="30" marked="true" color="-1920102913" endY="270" startX="30" filled="true"></rectangle>
+    </shape>
+  </turtleShapes>
+  <linkShapes>
+    <shape name="default" curviness="0.0">
+      <lines>
+        <line x="-0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+        <line x="0.0" visible="true">
+          <dash value="1.0"></dash>
+          <dash value="0.0"></dash>
+        </line>
+        <line x="0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+      </lines>
+      <indicator>
+        <shape name="link direction" rotatable="true" editableColorIndex="0">
+          <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+          <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+        </shape>
+      </indicator>
+    </shape>
+  </linkShapes>
+  <previewCommands>setup repeat 75 [ go ]</previewCommands>
+  <experiments>
+    <experiment name="model-I-sweep" repetitions="1" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="230">
+      <setup>random-seed experiment-seed
+setup</setup>
+      <go>go</go>
+      <metrics>
+        <metric>ticks</metric>
+        <metric>count citizens with [active?]</metric>
+        <metric>count citizens with [not active? and not hidden?]</metric>
+        <metric>count citizens with [hidden?]</metric>
+        <metric>mean [grievance] of citizens</metric>
+        <metric>mean [risk-aversion] of citizens</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="vision_in_patches">
+          <value value="1" />
+          <value value="2" />
+          <value value="3" />
+          <value value="4" />
+          <value value="5" />
+          <value value="6" />
+          <value value="7" />
+          <value value="8" />
+          <value value="9" />
+          <value value="10" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="legitimacy">
+          <value value="0.7" />
+          <value value="0.8" />
+          <value value="0.82" />
+          <value value="0.89" />
+          <value value="0.9" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="maximum-jail-term">
+          <value value="15" />
+          <value value="30" />
+          <value value="60" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="experiment-seed">
+          <value value="4" />
+          <value value="5" />
+          <value value="6" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="activation-threshold">
+          <value value="0.1" />
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="risk-sensitivity">
+          <value value="2.3" />
+        </enumeratedValueSet>
+      </constants>
+    </experiment>
+  </experiments>
+</model>
