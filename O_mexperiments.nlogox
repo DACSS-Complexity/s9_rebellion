@@ -140,7 +140,7 @@ Run **model-I-sweep** in BehaviorSpace and select **Table output**. The experime
 
 Legitimacy stays fixed within each run. Police occupy 4% of patches and citizens occupy 70% at Setup. The activation threshold is 0.10 and risk sensitivity is 2.3. The 40 × 40 lattice wraps in both directions.
 
-Use the activity series to identify quiet periods and outbursts. Following Epstein, an episode starts above 50 active citizens and ends below 50. Compare waiting times and episode sizes across settings. For the tension index, divide the quiet count by the total number of citizens, multiply by mean grievance, and divide by mean risk aversion. The notebook keeps the full series and uses ticks 51–230 for comparisons after warm-up.
+Use the activity series to identify quiet periods and outbursts. Following Epstein, an episode starts above 50 active citizens and ends below 50. Compare waiting times and episode sizes across settings. For the tension index, divide the quiet count by the total number of citizens, multiply by mean grievance, and divide by mean risk aversion. The notebook analyzes the full series from tick 0 through tick 230.
 
 Vision 7, legitimacy 0.82, and a 30-tick maximum jail term match key inputs for Run 2 in Table 2. Compare this course sweep with the paper's Model I analysis of outbursts and tension.
 
