@@ -1,0 +1,158 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,booktabs,array,xcolor,amsmath,listings}
+\usepackage[colorlinks=true,linkcolor=blue!45!black,urlcolor=blue!45!black]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\definecolor{ink}{HTML}{174560}
+\definecolor{paperblue}{HTML}{F0F5F8}
+\lstset{basicstyle=\small\ttfamily,backgroundcolor=\color{paperblue},frame=single,
+ rulecolor=\color{paperblue},columns=fullflexible,keepspaces=true,
+ breaklines=true,aboveskip=5pt,belowskip=5pt}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\pageheading}[1]{\section*{\textcolor{ink}{#1}}}
+\begin{document}
+{\small\textsc{Agent-based modeling \enspace|\enspace Rebellion}}\\[5pt]
+{\LARGE\bfseries\color{ink} Build a BehaviorSpace experiment from \code{O\_m4}}\\[4pt]
+{\large NetLogo 7 \enspace|\enspace Student guide}
+
+\pageheading{1. Epstein's idea and our experiment}
+
+In Epstein's Model I, citizens can remain outwardly quiet despite private grievance. Grievance rises with hardship and falls with government legitimacy. When deciding whether to become openly active, a citizen weighs grievance against the risk of arrest. That risk depends in part on the local balance of officers and active citizens. Officers can arrest active citizens, and temporary detention removes those citizens from participation until release.
+
+These simple local rules can produce a population-level pattern of \textbf{quiet periods interrupted by bursts of activity}. As active citizens gather, each can perceive a lower risk of arrest and others may join. Epstein studied the timing and size of these bursts in \href{https://doi.org/10.1073/pnas.092080199}{\emph{Modeling civil violence} (2002), Model I}.
+
+\textbf{Our question.} How do vision, legitimacy, police density, and maximum jail term shape rebellion dynamics in terms of \textbf{time spent quiet} and \textbf{escalation to crisis when an outburst occurs}?
+
+This four-input sweep is a course experiment based on Model I. Epstein examined particular runs and interventions. Here we cross the input values systematically, hold them fixed within each run, and use the same three random seeds at every configuration. This design lets us compare settings that differ in one input and look for combinations whose outcomes differ across the sweep.
+
+\begin{center}
+\begin{tabular}{@{}p{.25\linewidth}p{.70\linewidth}@{}}
+\toprule
+Input & Why vary it?\\
+\midrule
+Vision & Changes which locations can be reached and which nearby agents enter the rules for risk and arrest.\\
+Legitimacy & Changes how much grievance citizens experience at a given level of hardship.\\
+Police density & Changes how many officers are present, shaping local arrest risk and the opportunities for arrest.\\
+Maximum jail term & Changes how long arrested citizens can remain out of circulation.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+We use two outcomes because a setting can be quiet most of the time and still escalate when activity breaks out. To compare escalation relative to police presence, we use the active-to-officer ratio to define episodes and crises. These thresholds are choices for our course analysis. When police density changes, it changes both the simulated dynamics and the active counts needed to cross the thresholds.
+
+\newpage
+\pageheading{2. Prepare the model copy}
+
+\textbf{Save a copy.} Open \code{O\_m4.nlogox} in NetLogo Desktop. Use \textbf{File > Save As} to create an experiment copy named \code{O\_mexperiments.nlogox}. Use a separate folder if you already have the course version of that file.
+
+\textbf{Expose two settings.} In the Interface tab, add two widgets of type \textbf{Input Box}. Set the input type to \textbf{Number}. The names below become variables that BehaviorSpace can set.
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Variable & Starting value & Meaning\\
+\midrule
+\code{police-density} & 4 & Percent of all patches assigned to police at Setup\\
+\code{experiment-seed} & 4 & Seed supplied to the random generator by BehaviorSpace\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Use the density in Setup.} In the Code tab, find the line in \code{setup} that sets \code{police-count} using \code{0.04}. Replace that one line with:
+
+\begin{lstlisting}
+let police-count round ((police-density / 100) * count patches)
+\end{lstlisting}
+
+The world has \(40\times40=1{,}600\) patches. At density 4, Setup places \(0.04\times1{,}600=64\) officers on vacant patches. Density describes the share of \emph{patches}. Citizens occupy 70\% of patches at Setup. The existing \code{go} procedure already carries out movement, activation, arrest, and release. The experiment assigns legitimacy before Setup and leaves it fixed during the run.
+
+\textbf{Check before automating.} In the Interface, set police density to 4 and click Setup. Enter \code{show count police} in the Command Center. It should report 64. Change density to 6, click Setup again, and check that it reports 96.
+
+\newpage
+\pageheading{3. Set up and run the BehaviorSpace sweep}
+
+Open \textbf{Tools > BehaviorSpace}, click \textbf{New}, and name the experiment \code{model-I-sweep}. Paste this block into \textbf{Vary variables as follows}.
+
+\begin{lstlisting}
+["vision_in_patches" 1 2 3 4 5 6 7 8 9 10]
+["legitimacy" 0.70 0.80 0.82 0.89 0.90]
+["maximum-jail-term" 15 30 60]
+["experiment-seed" 4 5 6]
+["activation-threshold" 0.10]
+["risk-sensitivity" 2.3]
+["police-density" 3 4 5 6]
+\end{lstlisting}
+
+A \textbf{configuration} is one combination of vision, legitimacy, jail limit, and police density. The list gives \(10\times5\times3\times4=600\) configurations. BehaviorSpace runs each with seeds 4, 5, and 6, for \textbf{1,800 runs}. The seed labels are arbitrary. Reusing them across configurations gives repeatable, matched comparisons. Activation threshold and risk sensitivity have one value each.
+
+\begin{minipage}[t]{.49\linewidth}
+\textbf{Setup commands}
+\begin{lstlisting}
+random-seed experiment-seed
+setup
+\end{lstlisting}
+\end{minipage}\hfill
+\begin{minipage}[t]{.47\linewidth}
+\textbf{Go commands}
+\begin{lstlisting}
+go
+\end{lstlisting}
+\end{minipage}
+
+Set \textbf{Repetitions} to \textbf{1}. The seed list already produces three runs per configuration. Set the \textbf{Time limit} to \textbf{230}, check \textbf{Run metrics every step}, and keep \textbf{Execute combinations in sequential order} checked. Leave the stop condition, conditional metric field, and other command fields blank.
+
+Paste the following into \textbf{Measure runs using these reporters as metrics}, one expression per line.
+
+\begin{lstlisting}
+ticks
+count police
+count citizens with [active?]
+count citizens with [not active? and not hidden?]
+count citizens with [hidden?]
+mean [grievance] of citizens
+mean [risk-aversion] of citizens
+\end{lstlisting}
+
+The active and officer counts identify outbursts and crises later in Colab. The other reporters preserve information about the population. The quiet citizen count measures people. Quiet share in the analysis measures \emph{time}.
+
+\textbf{Export the run data.} Save the experiment, select \code{model-I-sweep}, and click \textbf{Run}. Choose \textbf{Table output} and save it as \code{O\_mexperiments.csv} in your own folder. You can turn off view and plot updates in the run options. BehaviorSpace still records the metrics. \href{https://docs.netlogo.org/behaviorspace.html}{NetLogo manual}
+
+\textbf{Check the export.} There should be 1,800 run IDs, each with ticks 0 through 230. Counting Setup gives \(1{,}800\times231=\mathbf{415{,}800}\) data rows. Check that 3\%, 4\%, 5\%, and 6\% yield 48, 64, 80, and 96 officers, respectively. At every tick, the active, free quiet, and jailed counts sum to 1,120 citizens.
+
+\newpage
+\pageheading{4. What you will find in the notebook}
+
+The \href{https://github.com/DACSS-Complexity/s9_rebellion/blob/main/O_mexperiments_analysis.ipynb}{Rebellion Experiment notebook} turns tick records into a comparison of configurations.
+
+\textbf{Load the course data.} Colab reads the published \code{O\_mexperiments.csv} from GitHub. That file already uses the column names expected by the notebook. The code sorts by run and tick and previews the first five rows. Every recorded tick stays in the data.
+
+\begin{lstlisting}[language=Python]
+import pandas as pd
+
+url = "https://raw.githubusercontent.com/DACSS-Complexity/s9_rebellion/main/O_mexperiments.csv"
+data = pd.read_csv(url).sort_values(["run", "tick"])
+data.set_index(["run", "tick"]).head()
+\end{lstlisting}
+
+\textbf{Turn ticks into outcomes.} Compare active citizens to officers at each tick. Start an outburst above a ratio of 0.5 and end it below 0.5. Exactly 0.5 preserves the previous status. Count an outburst once as a crisis if the ratio reaches 2.0 or higher at any tick in that episode. These are the course experiment's analysis definitions.
+
+\begin{itemize}
+\item \textbf{Quiet share.} Divide ticks outside an outburst by all recorded ticks. Include quiet time before, between, and after episodes.
+\item \textbf{Crisis share.} Divide outbursts that reached crisis by all observed outbursts. A configuration with no outbursts has an undefined crisis share.
+\end{itemize}
+
+Pool the counts across the three seeds before taking each ratio. The notebook keeps the counts and both shares for all 600 configurations. Joint plots use configurations with a defined crisis share.
+
+\begin{enumerate}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\item \textbf{Scatterplot.} Place quiet share on the horizontal axis and crisis share on the vertical axis. Look for configurations that spend much of the run quiet and still tend to escalate.
+\item \textbf{Heatmap.} Bin the same points to see where configurations concentrate, including places where points overlap in the scatterplot.
+\item \textbf{Facets.} Put legitimacy in columns and police density in rows. Compare panels on the same axes. Vision and jail term still vary within each panel.
+\item \textbf{Two-output regression tree.} When the facets leave several configurations with different outcomes in the same panel, let a shallow tree use all four inputs to find readable groups. Each leaf reports both mean shares and the counts behind them. Read the fit statistics to see how much variation the groups capture in the observed sweep.
+\end{enumerate}
+
+The tree is an exploratory summary of the simulation. Return to individual runs to investigate how the patterns arise over time.
+
+
+\end{document}
